@@ -1343,7 +1343,9 @@ async function renderMatchDetail(id) {
       el.textContent = fmtClock(liveClockSeconds(m));
     }, 1000);
     detailTimer = setTimeout(() => {
-      if (location.hash.replace('#', '') === 'match/' + id) renderMatchDetail(id);
+      if (location.hash.replace('#', '') !== 'match/' + id) return;
+      window.FGBBMotion?.quiet(8000);
+      renderMatchDetail(id);
     }, 20000);
   }
 }
@@ -4446,6 +4448,9 @@ function scheduleLiveRefresh(hasLive) {
   clearTimeout(liveTimer);
   if (!hasLive) return;
   liveTimer = setTimeout(() => {
+    // Rafraîchissement automatique : le contenu se met à jour sans rejouer
+    // l'animation d'entrée (cf. motion.js).
+    window.FGBBMotion?.quiet(8000);
     if (RENDERERS[currentRoute]) RENDERERS[currentRoute]();
   }, 25000);
 }
