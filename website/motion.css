@@ -1,0 +1,192 @@
+/* =========================================================================
+   FGBB — Couche « motion ». Système de mouvement du site et de l'app web.
+
+   Principe : le mouvement sert la lecture, jamais le décor.
+     · courte distance (6–10 px), courte durée (90–420 ms), décélération ;
+     · une seule cascade par écran, plafonnée à 10 éléments ;
+     · aucun mouvement en boucle hors indicateur « en direct » ;
+     · tout est neutralisé par « prefers-reduced-motion » et à l'impression.
+
+   Chargée après styles.css / app.css, pilotée par motion.js.
+   ========================================================================= */
+
+:root {
+  /* Durées — une intention par palier */
+  --mo-1: 90ms;   /* micro : couleur, icône, pression */
+  --mo-2: 160ms;  /* rapide : survol, échange de contenu */
+  --mo-3: 240ms;  /* base : apparition d'un élément de liste */
+  --mo-4: 320ms;  /* ample : bloc, panneau */
+  --mo-5: 420ms;  /* long : jauge, remplissage */
+  --mo-step: 28ms; /* pas de cascade */
+
+  /* Courbes — décélération par défaut, accentuée pour les grands blocs */
+  --mo-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --mo-emph: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --mo-rise: 10px; /* distance d'entrée */
+}
+
+/* ------------------------------------------------------------ primitives */
+@keyframes mo-rise {
+  from { opacity: 0; transform: translate3d(0, var(--mo-rise), 0); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes mo-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes mo-barx {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+/* Entrée d'un bloc : apparition + léger relevé (changement de page). */
+.mo-in {
+  animation: mo-rise var(--mo-4) var(--mo-emph) var(--mo-delay, 0ms) both;
+  will-change: opacity, transform;
+}
+/* Échange de contenu sur place (filtre, onglet) : apparition seule. */
+.mo-in-soft {
+  animation: mo-fade var(--mo-2) var(--mo-ease) var(--mo-delay, 0ms) both;
+  will-change: opacity;
+}
+/* En attente de défilement : réservé par motion.js, jamais écrit à la main. */
+.mo-hold { opacity: 0; }
+
+/* ------------------------------------------- en-tête collant au défilement */
+/* Le relief n'apparaît que lorsqu'il y a réellement du contenu au-dessus. */
+.app-header,
+.app-nav,
+.nav {
+  transition: box-shadow var(--mo-3) var(--mo-ease),
+              border-color var(--mo-3) var(--mo-ease);
+}
+.is-scrolled .app-nav,
+.is-scrolled .nav { box-shadow: var(--shadow-soft); }
+.is-scrolled .app-header,
+.is-scrolled .app-nav,
+.is-scrolled .nav { border-bottom-color: var(--border-strong); }
+
+/* ------------------------------------------------- survol et pression (app) */
+/* Harmonise les durées déjà présentes sur une courbe et un palier uniques. */
+.match,
+.news-card,
+.club-card,
+.plus-card,
+.ved-card,
+.po-cell,
+.affiche,
+.sc-card,
+.se-row,
+.sub-link,
+.quiz-opt,
+.seg,
+.btn {
+  transition-duration: var(--mo-2);
+  transition-timing-function: var(--mo-ease);
+}
+.seg {
+  transition-property: background, border-color, color, transform;
+}
+.seg:hover { border-color: var(--border-strong); }
+
+/* Retour au doigt / à la souris : le bloc s'enfonce au lieu de se soulever. */
+.match:active,
+.news-card:active,
+.club-card:active,
+.plus-card:active,
+.ved-card:active,
+.po-cell:active,
+.affiche:active,
+.sc-card:active,
+.se-row:active,
+.sub-link:active,
+.seg:active,
+.btn:active {
+  transform: scale(0.985);
+  transition-duration: var(--mo-1);
+}
+
+/* Classement : une table se lit ligne à ligne — on souligne la ligne visée. */
+.standings tbody tr { transition: background var(--mo-1) var(--mo-ease); }
+.standings tbody tr:hover { background: var(--accent-soft); }
+
+/* Logos d'équipe d'une carte de match : léger recul, sans déplacer le texte. */
+.match .mlogo,
+.sc-card .mlogo { transition: transform var(--mo-2) var(--mo-ease); }
+.match:hover .mlogo { transform: translateY(-1px); }
+
+/* --------------------------------------------------------------- jauges */
+/* Les barres de statistiques se remplissent depuis leur point d'ancrage.
+   L'origine suit le côté ancré en style inline (barres centrées ± écart). */
+.se-fill,
+.zone-fill,
+.pr-fill {
+  transform-origin: left center;
+  animation: mo-barx var(--mo-5) var(--mo-emph) both;
+}
+.se-fill[style*="right:"] { transform-origin: right center; }
+
+/* --------------------------------------------------------------- modale */
+/* Rattachée à « .open » : l'animation se rejoue à chaque ouverture. */
+.modal-overlay.open { animation: mo-fade var(--mo-2) var(--mo-ease) both; }
+.modal-overlay.open .modal { animation: mo-rise var(--mo-4) var(--mo-emph) both; }
+
+/* -------------------------------------------------------- squelettes */
+/* Le squelette apparaît sans mouvement : il ne doit pas concurrencer
+   le contenu qui le remplacera. */
+.skeleton,
+.loading { animation: mo-fade var(--mo-2) var(--mo-ease) both; }
+
+/* ------------------------------------------- révélation du site vitrine */
+/* Aligne la révélation historique de styles.css sur la courbe commune. */
+.reveal {
+  transition: opacity var(--mo-5) var(--mo-ease),
+              transform var(--mo-5) var(--mo-emph);
+}
+
+/* ------------------------------------------------------- accessibilité */
+@media (prefers-reduced-motion: reduce) {
+  .mo-in,
+  .mo-in-soft,
+  .mo-hold,
+  .modal-overlay.open,
+  .modal-overlay.open .modal,
+  .skeleton,
+  .loading,
+  .se-fill,
+  .zone-fill,
+  .pr-fill {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .match:active,
+  .news-card:active,
+  .club-card:active,
+  .plus-card:active,
+  .ved-card:active,
+  .po-cell:active,
+  .affiche:active,
+  .sc-card:active,
+  .se-row:active,
+  .sub-link:active,
+  .seg:active,
+  .btn:active { transform: none; }
+  /* Le relief de l'en-tête reste : c'est un repère de position, pas un effet.
+     Seul son apparition progressive est supprimée. */
+  .app-header,
+  .app-nav,
+  .nav { transition: none; }
+}
+
+/* Impression : rien ne doit rester masqué par une animation en attente. */
+@media print {
+  .mo-in,
+  .mo-in-soft,
+  .mo-hold {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
